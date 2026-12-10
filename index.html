@@ -199,7 +199,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           d.loai = 'noibo'; d.ghiChu = 'Chuyển tiền giữa các tài khoản của công ty (làm bằng "Chuyển tiền nội bộ" trong AMIS)';
         } else if (/\brut tien\b/i.test(bo_dau(g.dienGiai)) && huong === 'chi') {
           d.loai = 'chi'; d.rutQuy = true; d.dt = null; d.trangThai = 'khop'; d.tkNo = ch.tkQuy; d.tkCo = ch.tkNganHang;
-          d.lyDo = 'Rút tiền gửi về nhập quỹ'; d.ghiChu = 'Rút tiền về quỹ: không cần đối tượng';
+          d.lyDo = ''; d.ghiChu = 'Rút tiền về quỹ: không cần đối tượng';
         } else {
           var m = ghepDoiTuong(g, huong, chiMuc, dm, nho);
           d.dt = m.dt; d.trangThai = m.trangThai; d.goiY = m.goiY || []; d.nguon = m.nguon;
@@ -223,7 +223,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   // ---- sinh dữ liệu file nhập khẩu ----
   var H_CHI = ['Phương thức thanh toán', 'Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Lý do chi', 'Nội dung thanh toán',
-    'Số tài khoản chi', 'Tên ngân hàng chi ', 'Mã đối tượng ', 'Tên đối tượng', 'Số tài khoản nhận', 'Tên ngân hàng nhận', 'Loại tiền',
+    'Số tài khoản chi', 'Tên ngân hàng chi ', 'Mã đối tượng ', 'Tên đối tượng', 'Loại tiền',
     'Diễn giải (hạch toán)', 'TK Nợ (*)', 'TK Có (*)', 'Số tiền', 'Mã đối tượng (hạch toán)'];
   var H_THU = ['Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Mã đối tượng ', 'Tên đối tượng', 'Nộp vào TK', 'Mở tại ngân hàng',
     'Lý do thu', 'Diễn giải lý do thu', 'Loại tiền', 'Diễn giải (hạch toán)', 'TK Nợ (*)', 'TK Có (*)', 'Số tiền', 'Mã đối tượng (hạch toán)'];
@@ -240,7 +240,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         var sc = chung(ch.tienToChi, soChi++, ch.doRongChi), nd = d.dienGiai, nh = d.nhDoiUng.replace(/\s*\(.*$/, '');
         var dongCT = function (tkNo, st, dg) {
           chi.push(['Ủy nhiệm chi', ngayVN(d.ngay), ngayVN(d.ngay), sc, d.lyDo || '', nd, d.tkNH, ch.tenNganHang, ma, ten,
-            d.tkDoiUng, d.nhDoiUng, '', dg, tkNo, d.tkCo || ch.tkNganHang, st, ma]);
+            '', dg, tkNo, d.tkCo || ch.tkNganHang, st, ma]);
         };
         if (d.loai === 'phi') {
           d.tkCo = ch.tkNganHang;
@@ -312,7 +312,7 @@ function dem(){var n=st.dong.filter(function(d){return d.duyet}).length;$('sx').
 function tay(){var l=st.dong.filter(function(d){return d.loai==='noibo'||(!d.duyet&&!d.truoc)});if(!l.length){$('tay').innerHTML='';return}
  $('tay').innerHTML='<b>Cần làm tay trong AMIS ('+l.length+'):</b><ul style="margin:6px 0 0 18px;padding:0">'+l.map(function(d){return '<li>'+SK.ngayVN(d.ngay)+' — '+(d.soTien+(d.vat||0)).toLocaleString('vi-VN')+' — '+e(d.tenDoiUng||d.dienGiai.slice(0,60))+(d.ghiChu?' ('+e(d.ghiChu)+')':'')+'</li>'}).join('')+'</ul>'}
 function tai(aoa,ten,cotNgay){var ws=XLSX.utils.aoa_to_sheet(aoa);for(var r=1;r<aoa.length;r++)cotNgay.forEach(function(c){var a=aoa[r][c].split('/'),ad=XLSX.utils.encode_cell({r:r,c:c});ws[ad]={t:'n',v:Math.round((Date.UTC(+a[2],+a[1]-1,+a[0])-Date.UTC(1899,11,30))/86400000),z:'dd/mm/yyyy'}});
- ws['!cols']=aoa[0].map(function(h,i){return {wch:i===5||i===13||i===10?40:16}});var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
+ ws['!cols']=aoa[0].map(function(h,i){return {wch:/Nội dung|Diễn giải|Tên đối tượng/.test(h)?40:16}});var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
  var b=XLSX.write(wb,{bookType:'xlsx',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=ten;document.body.appendChild(a);a.click();a.remove()}
 function xuat(loai){var cp=Object.assign({},CH);var o=SK.xuat(st.dong,CH),aoa=loai==='chi'?o.chi:o.thu;if(aoa.length<2){alert('Không có giao dịch '+(loai==='chi'?'chi':'thu')+' nào được chọn.');return}
  var hom=new Date().toISOString().slice(0,10);tai(aoa,(loai==='chi'?'Nhap_chi_tien_gui_':'Nhap_thu_tien_gui_')+hom+'.xlsx',loai==='chi'?[1,2]:[0,1]);
