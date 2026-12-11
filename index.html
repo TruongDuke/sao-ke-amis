@@ -311,8 +311,6 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           d.loai = 'noibo'; d.ghiChu = 'Chuyển tiền giữa các tài khoản của công ty (làm bằng "Chuyển tiền nội bộ" trong AMIS)';
         } else if (huong === 'chi' && !g.tenDoiUng && /\bluong\b/i.test(bo_dau(g.dienGiai))) {
           d.loai = 'luong'; d.ghiChu = 'Chi lương gộp một lệnh — dùng mục 4 (file lô của ngân hàng)';
-        } else if (/\bno vay/i.test(bo_dau(g.dienGiai))) {
-          d.loai = 'lamtay'; d.ghiChu = 'Trả nợ vay ngân hàng — hạch toán gốc/lãi vay bằng tay';
         } else if (huong === 'thu' && !g.tenDoiUng && /\b(tra lai|lai tien gui|lai nhap von)\b/i.test(bo_dau(g.dienGiai))) {
           d.dt = null; d.trangThai = 'khop'; d.rutQuy = true; d.tkNo = ch.tkNganHang; d.tkCo = ch.tkLai || '515'; d.lyDo = '';
           d.ghiChu = 'Lãi tiền gửi: TK có ' + (ch.tkLai || '515') + ', không cần đối tượng';
@@ -328,6 +326,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           var kh = m.dt && m.dt.loai === 'KH';
           if (huong === 'chi') { d.tkNo = kh ? ch.tkPhaiThu : ch.tkPhaiTra; d.tkCo = ch.tkNganHang; }
           else { d.tkNo = ch.tkNganHang; d.tkCo = (m.dt && m.dt.loai === 'NCC') ? ch.tkPhaiTra : ch.tkPhaiThu; }
+          if (/\bno vay/i.test(bo_dau(g.dienGiai))) { // vay: TK gốc vay (sửa thành TK lãi vay nếu là khoản lãi)
+            if (huong === 'chi') d.tkNo = ch.tkVay || '34111'; else d.tkCo = ch.tkVay || '34111';
+            d.ghiChu = 'Khoản vay: kiểm tra TK gốc/lãi (lãi vay → 6581)';
+          }
           d.lyDo = (huong === 'thu' && m.dt && m.dt.loai === 'KH') ? 'Thu tiền khách hàng (không theo hóa đơn)' : '';
         }
         dong.push(d);
@@ -387,11 +389,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   function docLo(rows) {
     var h = -1, i;
     for (i = 0; i < Math.min(rows.length, 10); i++)
-      if ((rows[i] || []).some(function (c) { return /Beneficiary Name/i.test(String(c || '')); })) { h = i; break; }
+      if ((rows[i] || []).some(function (c) { return /Beneficiary Name|Tên người thụ hưởng/i.test(String(c || '')); })) { h = i; break; }
     if (h < 0) throw new Error('Không thấy file chi lương theo lô của ngân hàng (cột "Beneficiary Name / Tên người nhận").');
     var hd = rows[h].map(function (c) { return String(c || ''); });
     var col = function (re) { return hd.findIndex(function (c) { return re.test(c); }); };
-    var ia = col(/Amount/i), ib = col(/Beneficiary Name/i), ik = col(/Account Number/i), ir = col(/Remarks/i), il = col(/Ben Bank/i);
+    var ia = col(/Amount|Số tiền/i), ib = col(/Beneficiary Name|Tên người thụ hưởng/i), ik = col(/Account Number|Tài khoản hưởng/i), ir = col(/Remarks|Nội dung tùy chọn/i), il = col(/Ben Bank|Beneficiary Bank/i);
     var out = [], tong = 0;
     for (i = h + 1; i < rows.length; i++) {
       var r = rows[i] || [], ten = String(r[ib] == null ? '' : r[ib]).trim(), st = so(r[ia]);
@@ -460,9 +462,9 @@ function luuG(k,v){try{LS.setItem('sk_'+k,JSON.stringify(v))}catch(e){}}function
 var CTY=docG('profiles',[]);
 if(!CTY.length){CTY=[{id:'1',name:'Công ty 1'}];['ncc','kh','nv','ch','refs','nho','nhonv'].forEach(function(k){var v=LS.getItem('sk_'+k);if(v!=null&&LS.getItem('sk_1_'+k)==null)LS.setItem('sk_1_'+k,v)});luuG('profiles',CTY);luuG('cur','1')}
 PID=docG('cur',CTY[0].id);if(!CTY.some(function(c){return c.id===PID}))PID=CTY[0].id;
-var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
+var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
 var CH=Object.assign({},CH0,doc('ch',{}));var NHAN0;
-var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
+var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay (lãi vay sửa tay thành 6581)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
 function veCH(){var h='';Object.keys(NHAN).forEach(function(k){h+='<label>'+NHAN[k]+'<input class="t" data-k="'+k+'" value="'+String(CH[k]).replace(/"/g,'&quot;')+'"></label>'});$('cf').innerHTML=h;
  $('cf').querySelectorAll('input').forEach(function(i){i.onchange=function(){var k=i.dataset.k;CH[k]=/^so|^doRong/.test(k)?parseInt(i.value,10)||0:i.value.trim();luu('ch',CH)}})}
 veCH();
