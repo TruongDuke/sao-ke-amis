@@ -353,9 +353,11 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           var kh = m.dt && m.dt.loai === 'KH';
           if (huong === 'chi') { d.tkNo = kh ? ch.tkPhaiThu : ch.tkPhaiTra; d.tkCo = ch.tkNganHang; }
           else { d.tkNo = ch.tkNganHang; d.tkCo = (m.dt && m.dt.loai === 'NCC') ? ch.tkPhaiTra : ch.tkPhaiThu; }
-          if (/\bno vay/i.test(bo_dau(g.dienGiai))) { // vay: TK gốc vay (sửa thành TK lãi vay nếu là khoản lãi)
-            d.vayLoai = /\blai\b/.test(bo_dau(g.dienGiai)) ? 'lai' : 'goc';
-            var tkv = d.vayLoai === 'lai' ? (ch.tkLaiVay || '6581') : (ch.tkVay || '34111');
+          var dgk = bo_dau(g.dienGiai), laNoVay = /\bno vay/i.test(dgk), laLaiVay = huong === 'chi' && !!ch.dtVay && /\btien lai\b/i.test(dgk);
+          if (laNoVay || laLaiVay) { // vay: "Thu no vay" = gốc; "tt tien lai" (trong nội dung) = lãi; số Account = số hợp đồng
+            d.hopDong = (dgk.match(/account\s+(\d+)/i) || [])[1] || '';
+            d.vayLoai = laNoVay ? 'goc' : 'lai';
+            var tkv = d.vayLoai === 'lai' ? (ch.tkLaiVay || '6581') : ((ch.vayTk && d.hopDong && ch.vayTk[d.hopDong]) || ch.tkVay || '34111');
             if (huong === 'chi') d.tkNo = tkv; else d.tkCo = tkv;
             if (!d.dt && ch.dtVay) { var qv = (nv || []).concat(dm).filter(function (x) { return x.ma === ch.dtVay || kdTen(x.ten) === kdTen(ch.dtVay); })[0]; d.dt = qv || { loai: 'NCC', ma: ch.dtVay, ten: ch.dtVay }; d.trangThai = 'khop'; }
             d.vay = true;
@@ -524,11 +526,11 @@ $('fSK').onchange=function(e){var fs=[].slice.call(e.target.files);if(!fs.length
   st.sk=out;if(out[0]){CH.soTK=out[0].taiKhoan;luu('ch',CH);veCH()}
   $('iSK').innerHTML=out.map(function(s){return '<span class="ok">'+e2(s.ten)+' — '+s.nganHang+' TK '+s.taiKhoan+', '+s.gd.length+' giao dịch</span>'}).concat(err.map(function(x){return '<span class="bad">'+e2(x)+'</span>'})).join('<br>');chay()})};
 function e2(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
-var DA=doc('refs',{}),NHO=doc('nho',{});var NHONV=doc('nhonv',{});
+var VAYTK=doc('vaytk',{});var DA=doc('refs',{}),NHO=doc('nho',{});var NHONV=doc('nhonv',{});
 function e(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 function _chay0(){}
 function chay(){if(!st.sk.length)return;if(!st.ncc.length&&!st.kh.length){$('kq').style.display='none';$('iSK').innerHTML+='<br><span class="warn">Chọn thêm file danh mục NCC/KH để ghép đối tượng.</span>';return}
- st.dong=SK.dungDong(st.sk,st.ncc.concat(st.kh),NHO,CH,st.lo?st.lo.tong:0,st.nv);
+ CH.vayTk=VAYTK;st.dong=SK.dungDong(st.sk,st.ncc.concat(st.kh),NHO,CH,st.lo?st.lo.tong:0,st.nv);
  st.dong.forEach(function(d){d.id=d.ref+'|'+d.loai;d.truoc=!!DA[d.id];d.duyet=!d.truoc&&(d.loai==='phi'||(d.loai!=='noibo'&&d.loai!=='luong'&&d.loai!=='lamtay'&&(!!d.dt||!!d.rutQuy)))});
  ve()}
 function trangThai(d){if(d.loai==='noibo')return '<span class="b x">Nội bộ — làm tay</span>';if(d.loai==='lamtay')return '<span class="b x">Làm tay</span>';if(d.loai==='luong')return '<span class="b g">Lương theo lô (mục 4)</span>';if(d.truoc)return '<span class="b y">Đã xuất trước đó</span>';
@@ -544,7 +546,7 @@ function ve(){var h='';st.dong.forEach(function(d,i){
  $('tb').innerHTML=h;$('kq').style.display='block';gan();tay();dem();capMoi()}
 function gan(){$('tb').querySelectorAll('input,select').forEach(function(x){x.onchange=function(){var d=st.dong[+x.dataset.i],f=x.dataset.f;
  if(f==='vayLoai'){d.vayLoai=x.value;var t=x.value==='lai'?(CH.tkLaiVay||'6581'):(CH.tkVay||'34111');if(d.loai==='chi')d.tkNo=t;else d.tkCo=t;ve();return}
- if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo')d[f]=x.value.trim();
+ if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo'){d[f]=x.value.trim();if(d.vay&&d.vayLoai==='goc'&&d.hopDong){VAYTK[d.hopDong]=d[f];luu('vaytk',VAYTK);CH.vayTk=VAYTK}}
  else if(f==='dt'){var v=x.value.trim(),all=st.ncc.concat(st.kh),m=all.filter(function(o){return (o.ma+' — '+o.ten)===v})[0];
   if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
   else if(!v){d.dt=null;d.duyet=false}else{x.style.borderColor='#b91c1c';return}
@@ -593,7 +595,7 @@ $('bMoi').onclick=function(){var seen={},aoa=[['Loại (theo hướng tiền)','
  var b=XLSX.write(wb,{bookType:'xlsx',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b]));a.download='Doi_tuong_chua_co_trong_AMIS.xlsx';document.body.appendChild(a);a.click();a.remove()};
 
 function veCty(){$('cty').innerHTML=CTY.map(function(c){return '<option value="'+c.id+'"'+(c.id===PID?' selected':'')+'>'+e(c.name)+'</option>'}).join('')}
-function nap(){CH=Object.assign({},CH0,doc('ch',{}));DA=doc('refs',{});NHO=doc('nho',{});NHONV=doc('nhonv',{});st.ncc=doc('ncc',[]);st.kh=doc('kh',[]);st.nv=doc('nv',[]);st.sk=[];st.dong=[];st.lo=null;
+function nap(){CH=Object.assign({},CH0,doc('ch',{}));VAYTK=doc('vaytk',{});DA=doc('refs',{});NHO=doc('nho',{});NHONV=doc('nhonv',{});st.ncc=doc('ncc',[]);st.kh=doc('kh',[]);st.nv=doc('nv',[]);st.sk=[];st.dong=[];st.lo=null;
  veCH();hienDM();hienNV();$('iSK').textContent='Chưa chọn';$('iFL').textContent='';$('kq').style.display='none';$('lo').style.display='none';$('fSK').value='';$('fFL').value=''}
 veCty();
 $('cty').onchange=function(){PID=$('cty').value;luuG('cur',PID);nap()};
