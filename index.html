@@ -23,6 +23,7 @@ details summary{cursor:pointer;font-weight:600}.cf{display:grid;grid-template-co
 <div class="card"><h2>1. Chọn file</h2><div class="row">
 <div class="col"><label class="f">Sao kê: Techcombank (.csv), VietinBank (.xls), MSB (PDF giấy báo nợ/có) — chọn được nhiều file<input id="fSK" type="file" accept=".csv,.xls,.xlsx,.pdf" multiple></label><div id="iSK" class="mut" style="margin-top:6px">Chưa chọn</div></div>
 <div class="col"><label class="f">Danh mục nhà cung cấp (xuất từ AMIS, .xlsx)<input id="fNCC" type="file" accept=".xlsx,.xls"></label><div id="iNCC" class="mut" style="margin-top:6px"></div></div>
+<div class="col"><label class="f">Sổ nhật ký chung năm trước/năm nay (xuất từ AMIS, .xlsx) — để công cụ học cách hạch toán<input id="fSO" type="file" accept=".xlsx,.xls"></label><div id="iSO" class="mut" style="margin-top:6px"></div></div>
 <div class="col"><label class="f">Danh mục khách hàng (xuất từ AMIS, .xlsx)<input id="fKH" type="file" accept=".xlsx,.xls"></label><div id="iKH" class="mut" style="margin-top:6px"></div></div>
 </div><div class="mut" style="margin-top:8px">Danh mục được nhớ trong trình duyệt này, lần sau chỉ cần chọn sao kê. Khi có nhà cung cấp mới trong AMIS thì xuất danh mục lại và chọn đè lên.</div></div>
 
@@ -350,6 +351,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         } else {
           var m = ghepDoiTuong(g, huong, chiMuc, dm, nho);
           d.dt = m.dt; d.trangThai = m.trangThai; d.goiY = m.goiY || []; d.nguon = m.nguon;
+          var dg0 = bo_dau(g.dienGiai), vayDong = /\bno vay/i.test(dg0) || (huong === 'chi' && !!ch.dtVay && /\btien lai\b/i.test(dg0));
+          var luat = (!m.dt && !vayDong && ch.soRules) ? timLuat(g.dienGiai, huong, ch.soRules) : null;
+          if (luat && !/^(131|331|1121|1111|334)$/.test(luat.tk)) {
+            d.dt = null; d.trangThai = 'khop'; d.rutQuy = true; d.nhan = 'Theo sổ cũ'; d.lyDo = '';
+            d.tkNo = huong === 'chi' ? luat.tk : ch.tkNganHang; d.tkCo = huong === 'chi' ? ch.tkNganHang : luat.tk;
+            d.ghiChu = 'Theo sổ nhật ký cũ (' + luat.n + ' lần): TK ' + luat.tk + ', không cần đối tượng';
+            dong.push(d); return;
+          }
           var kh = m.dt && m.dt.loai === 'KH';
           if (huong === 'chi') { d.tkNo = kh ? ch.tkPhaiThu : ch.tkPhaiTra; d.tkCo = ch.tkNganHang; }
           else { d.tkNo = ch.tkNganHang; d.tkCo = (m.dt && m.dt.loai === 'NCC') ? ch.tkPhaiTra : ch.tkPhaiThu; }
@@ -373,6 +382,50 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }
     });
     return dong;
+  }
+
+  // ---- học cách hạch toán từ Sổ nhật ký chung của AMIS ----
+  function khoaSo(s) { return bo_dau(s).toUpperCase().replace(/[0-9]+/g, '#').replace(/[^A-Z#]+/g, ' ').trim(); }
+  function hocSo(rows) {
+    var h = -1, i;
+    for (i = 0; i < Math.min(rows.length, 15); i++) if ((rows[i] || []).some(function (c) { return /^Diễn giải$/i.test(String(c || '').trim()); }) && (rows[i] || []).some(function (c) { return /Phát sinh Nợ/i.test(String(c || '')); })) { h = i; break; }
+    if (h < 0) throw new Error('Không phải file Sổ nhật ký chung của AMIS (không thấy cột "Diễn giải" / "Phát sinh Nợ").');
+    var hd = rows[h].map(function (c) { return String(c || '').trim(); });
+    var iD = hd.indexOf('Diễn giải'), iT = hd.indexOf('Tài khoản'), iO = hd.indexOf('TK đối ứng'), iN = hd.findIndex(function (c) { return /Phát sinh Nợ/i.test(c); }), iC = hd.findIndex(function (c) { return /Phát sinh Có/i.test(c); });
+    var g = {}, soDong = 0;
+    for (i = h + 1; i < rows.length; i++) {
+      var x = rows[i] || [], tk = String(x[iT] || '').trim(), oi = String(x[iO] || '').trim();
+      if (!/^112/.test(tk) || !oi || /^112/.test(oi)) continue;
+      var no = so(String(x[iN] || '').trim()), co = so(String(x[iC] || '').trim());
+      if (!no && !co) continue;
+      var side = no > 0 ? 'thu' : 'chi', k = side + '|' + khoaSo(x[iD]);
+      if (k.length < 8) continue;
+      var o = g[k] || (g[k] = { side: side, key: k.slice(k.indexOf('|') + 1), tk: {}, n: 0 });
+      o.tk[oi] = (o.tk[oi] || 0) + 1; o.n++; soDong++;
+    }
+    var rules = [];
+    Object.keys(g).forEach(function (k) {
+      var o = g[k], best = Object.keys(o.tk).sort(function (a, b) { return o.tk[b] - o.tk[a]; })[0];
+      rules.push({ side: o.side, key: o.key, tk: best, n: o.n, chung: o.tk[best] === o.n });
+    });
+    var top = function (side, re, pre) {
+      var cnt = {};
+      rules.forEach(function (r) { if (r.side === side && re.test(r.key) && pre.test(r.tk)) cnt[r.tk] = (cnt[r.tk] || 0) + r.n; });
+      return Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; })[0] || '';
+    };
+    return { rules: rules, soDong: soDong, goiY: { tkLai: top('thu', /\bLAI\b/, /^5/), tkPhi: top('chi', /\bPHI\b/, /^6/) } };
+  }
+  function timLuat(dg, side, rules) {
+    var k = khoaSo(dg), best = null, bs = 0, i;
+    if (!k) return null;
+    for (i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      if (r.side !== side || !r.chung) continue;
+      if (r.key === k) return r;
+      var a = k.split(' '), b = r.key.split(' '), inter = a.filter(function (w) { return b.indexOf(w) >= 0; }).length, sc = inter / (a.length + b.length - inter);
+      if (sc > bs) { bs = sc; best = r; }
+    }
+    return bs >= 0.75 ? best : null;
   }
 
   // ---- số chứng từ ----
@@ -481,7 +534,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     return out;
   }
-  var SK = { docSaoKeMSBExcel: docSaoKeMSBExcel, docSaoKeVietin: docSaoKeVietin, docGiayBaoMSB: docGiayBaoMSB, chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
+  var SK = { hocSo: hocSo, docSaoKeMSBExcel: docSaoKeMSBExcel, docSaoKeVietin: docSaoKeVietin, docGiayBaoMSB: docGiayBaoMSB, chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
   if (typeof module !== 'undefined' && module.exports) module.exports = SK; else root.SK = SK;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -495,9 +548,9 @@ function luuG(k,v){try{LS.setItem('sk_'+k,JSON.stringify(v))}catch(e){}}function
 var CTY=docG('profiles',[]);
 if(!CTY.length){CTY=[{id:'1',name:'Công ty 1'}];['ncc','kh','nv','ch','refs','nho','nhonv'].forEach(function(k){var v=LS.getItem('sk_'+k);if(v!=null&&LS.getItem('sk_1_'+k)==null)LS.setItem('sk_1_'+k,v)});luuG('profiles',CTY);luuG('cur','1')}
 PID=docG('cur',CTY[0].id);if(!CTY.some(function(c){return c.id===PID}))PID=CTY[0].id;
-var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkLaiVay:'6581',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
+var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkLaiVay:'6581',tkLai:'515',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
 var CH=Object.assign({},CH0,doc('ch',{}));var NHAN0;
-var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay',tkLaiVay:'TK lãi vay',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
+var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay',tkLaiVay:'TK lãi vay',tkLai:'TK lãi tiền gửi (Có khi thu lãi)',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
 function veCH(){var h='';Object.keys(NHAN).forEach(function(k){h+='<label>'+NHAN[k]+'<input class="t" data-k="'+k+'" value="'+String(CH[k]).replace(/"/g,'&quot;')+'"></label>'});$('cf').innerHTML=h;
  $('cf').querySelectorAll('input').forEach(function(i){i.onchange=function(){var k=i.dataset.k;CH[k]=/^so|^doRong/.test(k)?parseInt(i.value,10)||0:i.value.trim();luu('ch',CH)}})}
 veCH();
@@ -526,15 +579,15 @@ $('fSK').onchange=function(e){var fs=[].slice.call(e.target.files);if(!fs.length
   st.sk=out;if(out[0]){CH.soTK=out[0].taiKhoan;luu('ch',CH);veCH()}
   $('iSK').innerHTML=out.map(function(s){return '<span class="ok">'+e2(s.ten)+' — '+s.nganHang+' TK '+s.taiKhoan+', '+s.gd.length+' giao dịch</span>'}).concat(err.map(function(x){return '<span class="bad">'+e2(x)+'</span>'})).join('<br>');chay()})};
 function e2(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
-var VAYTK=doc('vaytk',{});var DA=doc('refs',{}),NHO=doc('nho',{});var NHONV=doc('nhonv',{});
+var VAYTK=doc('vaytk',{});var SORULES=doc('sorules',[]);var DA=doc('refs',{}),NHO=doc('nho',{});var NHONV=doc('nhonv',{});
 function e(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 function _chay0(){}
 function chay(){if(!st.sk.length)return;if(!st.ncc.length&&!st.kh.length){$('kq').style.display='none';$('iSK').innerHTML+='<br><span class="warn">Chọn thêm file danh mục NCC/KH để ghép đối tượng.</span>';return}
- CH.vayTk=VAYTK;st.dong=SK.dungDong(st.sk,st.ncc.concat(st.kh),NHO,CH,st.lo?st.lo.tong:0,st.nv);
+ st.dong=SK.dungDong(st.sk,st.ncc.concat(st.kh),NHO,Object.assign({},CH,{vayTk:VAYTK,soRules:SORULES}),st.lo?st.lo.tong:0,st.nv);
  st.dong.forEach(function(d){d.id=d.ref+'|'+d.loai;d.truoc=!!DA[d.id];d.duyet=!d.truoc&&(d.loai==='phi'||(d.loai!=='noibo'&&d.loai!=='luong'&&d.loai!=='lamtay'&&(!!d.dt||!!d.rutQuy)))});
  ve()}
 function trangThai(d){if(d.loai==='noibo')return '<span class="b x">Nội bộ — làm tay</span>';if(d.loai==='lamtay')return '<span class="b x">Làm tay</span>';if(d.loai==='luong')return '<span class="b g">Lương theo lô (mục 4)</span>';if(d.truoc)return '<span class="b y">Đã xuất trước đó</span>';
- if(d.loai==='phi')return '<span class="b g">Phí ngân hàng</span>';if(d.rutQuy)return '<span class="b g">Rút quỹ</span>';
+ if(d.loai==='phi')return '<span class="b g">Phí ngân hàng</span>';if(d.rutQuy)return '<span class="b g">'+(d.nhan||'Rút quỹ')+'</span>';
  if(d.dt)return '<span class="b g">'+(d.nguon||'Khớp')+'</span>';if(d.trangThai==='nhieu')return '<span class="b y">Trùng tên, chọn 1</span>';
  if(d.trangThai==='goi_y')return '<span class="b y">Gợi ý — chọn lại</span>';return '<span class="b r">Chưa có trong danh mục</span>'}
 function ve(){var h='';st.dong.forEach(function(d,i){
@@ -546,7 +599,7 @@ function ve(){var h='';st.dong.forEach(function(d,i){
  $('tb').innerHTML=h;$('kq').style.display='block';gan();tay();dem();capMoi()}
 function gan(){$('tb').querySelectorAll('input,select').forEach(function(x){x.onchange=function(){var d=st.dong[+x.dataset.i],f=x.dataset.f;
  if(f==='vayLoai'){d.vayLoai=x.value;var t=x.value==='lai'?(CH.tkLaiVay||'6581'):(CH.tkVay||'34111');if(d.loai==='chi')d.tkNo=t;else d.tkCo=t;ve();return}
- if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo'){d[f]=x.value.trim();if(d.vay&&d.vayLoai==='goc'&&d.hopDong){VAYTK[d.hopDong]=d[f];luu('vaytk',VAYTK);CH.vayTk=VAYTK}}
+ if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo'){d[f]=x.value.trim();if(d.vay&&d.vayLoai==='goc'&&d.hopDong){VAYTK[d.hopDong]=d[f];luu('vaytk',VAYTK)}}
  else if(f==='dt'){var v=x.value.trim(),all=st.ncc.concat(st.kh),m=all.filter(function(o){return (o.ma+' — '+o.ten)===v})[0];
   if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
   else if(!v){d.dt=null;d.duyet=false}else{x.style.borderColor='#b91c1c';return}
@@ -594,9 +647,11 @@ $('bMoi').onclick=function(){var seen={},aoa=[['Loại (theo hướng tiền)','
  var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:18},{wch:44},{wch:18},{wch:34},{wch:18},{wch:16},{wch:60}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Doi tuong moi');
  var b=XLSX.write(wb,{bookType:'xlsx',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b]));a.download='Doi_tuong_chua_co_trong_AMIS.xlsx';document.body.appendChild(a);a.click();a.remove()};
 
+function hienSO(){$('iSO').innerHTML=SORULES.length?'<span class="ok">Đã học '+SORULES.length+' mẫu hạch toán</span>':''}
+$('fSO').onchange=function(ev){var f=ev.target.files[0];if(!f)return;rd(f,function(b){try{var wb=XLSX.read(b,{type:'array'}),s=wb.Sheets[wb.SheetNames[0]],mx=0;Object.keys(s).forEach(function(k){var q=k.match(/^[A-Z]+(\d+)$/);if(q&&+q[1]>mx)mx=+q[1]});s['!ref']='A1:H'+mx;var R=XLSX.utils.sheet_to_json(s,{header:1,raw:false,defval:''});var h=SK.hocSo(R);SORULES=h.rules;luu('sorules',SORULES);var gy=[];if(h.goiY.tkLai){CH.tkLai=h.goiY.tkLai;gy.push('TK lãi tiền gửi '+h.goiY.tkLai)}if(h.goiY.tkPhi){CH.tkPhi=h.goiY.tkPhi;gy.push('TK phí '+h.goiY.tkPhi)}luu('ch',CH);veCH();$('iSO').innerHTML='<span class="ok">'+f.name+' — học '+h.rules.length+' mẫu từ '+h.soDong+' dòng'+(gy.length?'; tự đặt '+gy.join(', '):'')+'</span>';if(st.sk.length)chay()}catch(x){$('iSO').innerHTML='<span class="bad">'+x.message+'</span>'}})};
 function veCty(){$('cty').innerHTML=CTY.map(function(c){return '<option value="'+c.id+'"'+(c.id===PID?' selected':'')+'>'+e(c.name)+'</option>'}).join('')}
-function nap(){CH=Object.assign({},CH0,doc('ch',{}));VAYTK=doc('vaytk',{});DA=doc('refs',{});NHO=doc('nho',{});NHONV=doc('nhonv',{});st.ncc=doc('ncc',[]);st.kh=doc('kh',[]);st.nv=doc('nv',[]);st.sk=[];st.dong=[];st.lo=null;
- veCH();hienDM();hienNV();$('iSK').textContent='Chưa chọn';$('iFL').textContent='';$('kq').style.display='none';$('lo').style.display='none';$('fSK').value='';$('fFL').value=''}
+function nap(){CH=Object.assign({},CH0,doc('ch',{}));VAYTK=doc('vaytk',{});SORULES=doc('sorules',[]);DA=doc('refs',{});NHO=doc('nho',{});NHONV=doc('nhonv',{});st.ncc=doc('ncc',[]);st.kh=doc('kh',[]);st.nv=doc('nv',[]);st.sk=[];st.dong=[];st.lo=null;
+ veCH();hienDM();hienNV();hienSO();$('iSK').textContent='Chưa chọn';$('iFL').textContent='';$('kq').style.display='none';$('lo').style.display='none';$('fSK').value='';$('fFL').value=''}
 veCty();
 $('cty').onchange=function(){PID=$('cty').value;luuG('cur',PID);nap()};
 $('bThemCty').onclick=function(){var n=prompt('Tên công ty mới:');if(!n||!n.trim())return;var id=String(Date.now());CTY.push({id:id,name:n.trim()});luuG('profiles',CTY);PID=id;luuG('cur',PID);luu('ch',Object.assign({},CH0,{soChiBd:1,soThuBd:1}));veCty();nap()};
