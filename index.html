@@ -214,6 +214,33 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return { taiKhoan: tk, tenTaiKhoan: ten, nganHang: 'VietinBank', gd: gopPhi(gd) };
   }
 
+  // ---- MSB: file Excel "Liệt kê giao dịch" (ReportIBSCorpAccountStatement) ----
+  function docSaoKeMSBExcel(rows) {
+    var tk = '', ten = '', h = -1, i;
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i] || [], j;
+      for (j = 0; j < r.length; j++) {
+        var v = String(r[j] || '');
+        if (/Customer name/i.test(v)) ten = String(r[j + 1] || r[j + 2] || '').trim();
+        if (/Account Number/i.test(v)) tk = String(r[j + 1] || '').trim();
+      }
+      if (r.some(function (c) { return /Reference No/i.test(String(c || '')); }) && r.some(function (c) { return /Debit/i.test(String(c || '')); })) { h = i; break; }
+    }
+    if (h < 0) throw new Error('Không phải file Excel sao kê MSB (không thấy cột "Số bút toán/Reference No").');
+    var hd = rows[h].map(function (c) { return String(c || ''); });
+    var col = function (re) { return hd.findIndex(function (c) { return re.test(c); }); };
+    var iD = col(/Transaction Date/i), iR = col(/Reference No/i), iP = col(/Payee\/Payer/i), iB = col(/Payee's Bank/i), iM = col(/Description/i), iNo = col(/Debit/i), iCo = col(/Credit/i);
+    var gd = [];
+    for (i = h + 1; i < rows.length; i++) {
+      var x = rows[i] || [], m = String(x[iD] || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}:\d{2}))?/);
+      if (!m) continue;
+      gd.push({ ref: String(x[iR] || '').trim(), ngay: m[3] + '-' + m[2] + '-' + m[1], gio: m[3] + '-' + m[2] + '-' + m[1] + ' ' + (m[4] || '00:00') + ':00 ' + pad4(1000 - gd.length),
+        nhDoiUng: String(x[iB] || '').trim(), tkDoiUng: '', tenDoiUng: String(x[iP] || '').replace(/\s+/g, ' ').trim(),
+        dienGiai: String(x[iM] || '').replace(/\s+/g, ' ').trim(), no: -so(x[iNo]), co: so(x[iCo]), phi: 0, vat: 0 });
+    }
+    return { taiKhoan: tk, tenTaiKhoan: ten, nganHang: 'MSB', gd: gopPhi(gd) };
+  }
+
   // ---- MSB: giấy báo nợ/có (PDF). pages = [{ left:[dòng cột trái], right:[dòng cột phải] }] ----
   function docGiayBaoMSB(pages) {
     var gd = [], tk = '', ten = '';
@@ -328,6 +355,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           else { d.tkNo = ch.tkNganHang; d.tkCo = (m.dt && m.dt.loai === 'NCC') ? ch.tkPhaiTra : ch.tkPhaiThu; }
           if (/\bno vay/i.test(bo_dau(g.dienGiai))) { // vay: TK gốc vay (sửa thành TK lãi vay nếu là khoản lãi)
             if (huong === 'chi') d.tkNo = ch.tkVay || '34111'; else d.tkCo = ch.tkVay || '34111';
+            if (!d.dt && ch.dtVay) { var qv = (nv || []).concat(dm).filter(function (x) { return x.ma === ch.dtVay || kdTen(x.ten) === kdTen(ch.dtVay); })[0]; d.dt = qv || { loai: 'NCC', ma: ch.dtVay, ten: ch.dtVay }; d.trangThai = 'khop'; }
             d.ghiChu = 'Khoản vay: kiểm tra TK gốc/lãi (lãi vay → 6581)';
           }
           d.lyDo = (huong === 'thu' && m.dt && m.dt.loai === 'KH') ? 'Thu tiền khách hàng (không theo hóa đơn)' : '';
@@ -448,7 +476,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     return out;
   }
-  var SK = { docSaoKeVietin: docSaoKeVietin, docGiayBaoMSB: docGiayBaoMSB, chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
+  var SK = { docSaoKeMSBExcel: docSaoKeMSBExcel, docSaoKeVietin: docSaoKeVietin, docGiayBaoMSB: docGiayBaoMSB, chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
   if (typeof module !== 'undefined' && module.exports) module.exports = SK; else root.SK = SK;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -462,13 +490,13 @@ function luuG(k,v){try{LS.setItem('sk_'+k,JSON.stringify(v))}catch(e){}}function
 var CTY=docG('profiles',[]);
 if(!CTY.length){CTY=[{id:'1',name:'Công ty 1'}];['ncc','kh','nv','ch','refs','nho','nhonv'].forEach(function(k){var v=LS.getItem('sk_'+k);if(v!=null&&LS.getItem('sk_1_'+k)==null)LS.setItem('sk_1_'+k,v)});luuG('profiles',CTY);luuG('cur','1')}
 PID=docG('cur',CTY[0].id);if(!CTY.some(function(c){return c.id===PID}))PID=CTY[0].id;
-var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
+var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
 var CH=Object.assign({},CH0,doc('ch',{}));var NHAN0;
-var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay (lãi vay sửa tay thành 6581)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
+var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay (lãi vay sửa tay thành 6581)',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
 function veCH(){var h='';Object.keys(NHAN).forEach(function(k){h+='<label>'+NHAN[k]+'<input class="t" data-k="'+k+'" value="'+String(CH[k]).replace(/"/g,'&quot;')+'"></label>'});$('cf').innerHTML=h;
  $('cf').querySelectorAll('input').forEach(function(i){i.onchange=function(){var k=i.dataset.k;CH[k]=/^so|^doRong/.test(k)?parseInt(i.value,10)||0:i.value.trim();luu('ch',CH)}})}
 veCH();
-function rows(buf){var wb=XLSX.read(buf,{type:'array'});return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''})}
+function rows(buf){var wb=XLSX.read(buf,{type:'array'});var s=wb.Sheets[wb.SheetNames[0]];var m=(s['!ref']||'A1').match(/([A-Z]+)(\d+):([A-Z]+)(\d+)/);if(m&&+m[4]<2000){var mx=0;Object.keys(s).forEach(function(k){var q=k.match(/^[A-Z]+(\d+)$/);if(q&&+q[1]>mx)mx=+q[1]});if(mx>+m[4])s['!ref']=m[1]+m[2]+':'+m[3]+mx}return XLSX.utils.sheet_to_json(s,{header:1,raw:false,defval:''})}
 function rd(f,cb){var r=new FileReader();r.onload=function(){cb(r.result)};r.readAsArrayBuffer(f)}
 function rdT(f,cb){var r=new FileReader();r.onload=function(){cb(r.result)};r.readAsText(f,'utf-8')}
 function hienDM(){$('iNCC').innerHTML=st.ncc.length?'<span class="ok">Đã có '+st.ncc.length+' nhà cung cấp</span>':'Chưa có';$('iKH').innerHTML=st.kh.length?'<span class="ok">Đã có '+st.kh.length+' khách hàng</span>':'Chưa có';
@@ -487,7 +515,7 @@ function docPdfMSB(f){return new Promise(function(ok,ko){if(!window.pdfjsLib){ko
 function docMotSaoKe(f){var ten=f.name.toLowerCase();
  if(/\.pdf$/.test(ten))return docPdfMSB(f).then(function(p){return SK.docGiayBaoMSB(p)});
  if(/\.csv$/.test(ten))return new Promise(function(ok,ko){rdT(f,function(t){try{var s=SK.docSaoKeTCB(t);s.nganHang='Techcombank';ok(s)}catch(x){ko(x)}})});
- return new Promise(function(ok,ko){rd(f,function(b){try{ok(SK.docSaoKeVietin(rows(b)))}catch(x){ko(x)}})})}
+ return new Promise(function(ok,ko){rd(f,function(b){try{var R=rows(b);ok(R.some(function(r){return r.some(function(c){return /Reference No/i.test(c)})})?SK.docSaoKeMSBExcel(R):SK.docSaoKeVietin(R))}catch(x){ko(x)}})})}
 $('fSK').onchange=function(e){var fs=[].slice.call(e.target.files);if(!fs.length)return;var out=[],err=[];
  fs.reduce(function(p,f){return p.then(function(){return docMotSaoKe(f).then(function(s){s.ten=f.name;out.push(s)}).catch(function(x){err.push(f.name+': '+x.message)})})},Promise.resolve()).then(function(){
   st.sk=out;if(out[0]){CH.soTK=out[0].taiKhoan;luu('ch',CH);veCH()}
