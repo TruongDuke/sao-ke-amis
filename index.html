@@ -343,7 +343,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           d.ghiChu = 'Lãi tiền gửi: TK có ' + (ch.tkLai || '515') + ', không cần đối tượng';
         } else if (huong === 'thu' && !g.tenDoiUng && /\bnop tien\b/i.test(bo_dau(g.dienGiai))) {
           d.dt = dtQuy; d.trangThai = 'khop'; d.rutQuy = true; d.tkNo = ch.tkNganHang; d.tkCo = ch.tkQuy; d.lyDo = '';
-          d.ghiChu = 'Nộp tiền mặt vào tài khoản: TK có ' + ch.tkQuy + ', không cần đối tượng';
+          d.ghiChu = 'Nộp tiền mặt vào tài khoản: TK có ' + ch.tkQuy + (dtQuy ? ', đối tượng: ' + dtQuy.ten : ', không cần đối tượng');
         } else if (/\brut tien\b/i.test(bo_dau(g.dienGiai)) && huong === 'chi') {
           d.loai = 'chi'; d.rutQuy = true; d.dt = dtQuy; d.trangThai = 'khop'; d.tkNo = ch.tkQuy; d.tkCo = ch.tkNganHang;
           d.lyDo = ''; d.ghiChu = 'Rút tiền về quỹ' + (dtQuy ? ' — đối tượng: ' + dtQuy.ten : ': không cần đối tượng');
