@@ -24,6 +24,7 @@ details summary{cursor:pointer;font-weight:600}.cf{display:grid;grid-template-co
 <div class="col"><label class="f">Sao kê: Techcombank (.csv), VietinBank (.xls), MSB (PDF giấy báo nợ/có) — chọn được nhiều file<input id="fSK" type="file" accept=".csv,.xls,.xlsx,.pdf" multiple></label><div id="iSK" class="mut" style="margin-top:6px">Chưa chọn</div></div>
 <div class="col"><label class="f">Danh mục nhà cung cấp (xuất từ AMIS, .xlsx)<input id="fNCC" type="file" accept=".xlsx,.xls"></label><div id="iNCC" class="mut" style="margin-top:6px"></div></div>
 <div class="col"><label class="f">Sổ nhật ký chung năm trước/năm nay (xuất từ AMIS, .xlsx) — để công cụ học cách hạch toán<input id="fSO" type="file" accept=".xlsx,.xls"></label><div id="iSO" class="mut" style="margin-top:6px"></div></div>
+<div class="col"><label class="f">Bảng C12-TS của BHXH (PDF) — để chia dòng khoản nộp BHXH<input id="fC12" type="file" accept=".pdf"></label><div id="iC12" class="mut" style="margin-top:6px"></div></div>
 <div class="col"><label class="f">Danh mục khách hàng (xuất từ AMIS, .xlsx)<input id="fKH" type="file" accept=".xlsx,.xls"></label><div id="iKH" class="mut" style="margin-top:6px"></div></div>
 </div><div class="mut" style="margin-top:8px">Danh mục được nhớ trong trình duyệt này, lần sau chỉ cần chọn sao kê. Khi có nhà cung cấp mới trong AMIS thì xuất danh mục lại và chọn đè lên.</div></div>
 
@@ -372,6 +373,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             d.vay = true;
             d.ghiChu = 'Khoản vay: chọn Gốc hoặc Lãi';
           }
+          if (huong === 'chi' && ch.c12 && laBhxh(g)) {
+            var cl = chiaC12(ch.c12, ch), tong = cl.reduce(function (s, x) { return s + x.soTien; }, 0);
+            if (cl.length && Math.abs(tong - st) < 1) { d.chia = cl; d.ghiChu = 'Chia theo bảng C12-TS'; }
+          }
           d.lyDo = (huong === 'thu' && m.dt && m.dt.loai === 'KH') ? 'Thu tiền khách hàng (không theo hóa đơn)' : '';
         }
         dong.push(d);
@@ -428,6 +433,13 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     return bs >= 0.75 ? best : null;
   }
 
+  // ---- BHXH: dòng hạch toán theo bảng C12-TS (c12 = {bhxh, bhyt, bhtn, tnld, lai}); BHTNLĐ gộp vào BHYT ----
+  function chiaC12(c12, ch) {
+    var l = [[ch.tkBhxh || '3353', c12.bhxh], [ch.tkBhyt || '3354', (c12.bhyt || 0) + (c12.tnld || 0)], [ch.tkBhtn || '3355', c12.bhtn], [ch.tkBhLai || '65822', c12.lai]];
+    return l.filter(function (x) { return x[1] > 0; }).map(function (x) { return { tk: x[0], soTien: x[1] }; });
+  }
+  function laBhxh(d) { return /bao hiem xa hoi|\bbhxh\b/i.test(bo_dau((d.tenDoiUng || '') + ' ' + (d.dienGiai || ''))); }
+
   // ---- số chứng từ ----
   function chung(tien, so0, w) { var s = String(so0); while (s.length < w) s = '0' + s; return tien + s; }
 
@@ -455,7 +467,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         if (d.loai === 'phi') {
           d.tkCo = ch.tkNganHang;
           dongCT(ch.tkPhi, d.soTien + (d.vat || 0), d.dienGiai); // phí + VAT phí cùng hạch toán một TK (không khấu trừ)
-        } else dongCT(d.tkNo, d.soTien, d.dienGiai);
+        } else if (d.chia && d.chia.length) d.chia.forEach(function (l) { dongCT(l.tk, l.soTien, d.dienGiai); });
+        else dongCT(d.tkNo, d.soTien, d.dienGiai);
         d.soCT = sc;
       } else if (d.loai === 'thu') {
         var st2 = chung(ch.tienToThu, soThu++, ch.doRongThu);
@@ -534,7 +547,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     return out;
   }
-  var SK = { hocSo: hocSo, docSaoKeMSBExcel: docSaoKeMSBExcel, docSaoKeVietin: docSaoKeVietin, docGiayBaoMSB: docGiayBaoMSB, chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
+  var SK = { chiaC12: chiaC12, hocSo: hocSo, docSaoKeMSBExcel: docSaoKeMSBExcel, docSaoKeVietin: docSaoKeVietin, docGiayBaoMSB: docGiayBaoMSB, chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
   if (typeof module !== 'undefined' && module.exports) module.exports = SK; else root.SK = SK;
 })(typeof window !== 'undefined' ? window : this);
 </script>
@@ -548,9 +561,9 @@ function luuG(k,v){try{LS.setItem('sk_'+k,JSON.stringify(v))}catch(e){}}function
 var CTY=docG('profiles',[]);
 if(!CTY.length){CTY=[{id:'1',name:'Công ty 1'}];['ncc','kh','nv','ch','refs','nho','nhonv'].forEach(function(k){var v=LS.getItem('sk_'+k);if(v!=null&&LS.getItem('sk_1_'+k)==null)LS.setItem('sk_1_'+k,v)});luuG('profiles',CTY);luuG('cur','1')}
 PID=docG('cur',CTY[0].id);if(!CTY.some(function(c){return c.id===PID}))PID=CTY[0].id;
-var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkLaiVay:'6581',tkLai:'515',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
+var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkLaiVay:'6581',tkBhxh:'3353',tkBhyt:'3354',tkBhtn:'3355',tkBhLai:'65822',tkLai:'515',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
 var CH=Object.assign({},CH0,doc('ch',{}));var NHAN0;
-var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay',tkLaiVay:'TK lãi vay',tkLai:'TK lãi tiền gửi (Có khi thu lãi)',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
+var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay',tkLaiVay:'TK lãi vay',tkBhxh:'TK BHXH (theo C12)',tkBhyt:'TK BHYT, gồm BHTNLĐ (theo C12)',tkBhtn:'TK BHTN (theo C12)',tkBhLai:'TK lãi chậm nộp BHXH',tkLai:'TK lãi tiền gửi (Có khi thu lãi)',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
 function veCH(){var h='';Object.keys(NHAN).forEach(function(k){h+='<label>'+NHAN[k]+'<input class="t" data-k="'+k+'" value="'+String(CH[k]).replace(/"/g,'&quot;')+'"></label>'});$('cf').innerHTML=h;
  $('cf').querySelectorAll('input').forEach(function(i){i.onchange=function(){var k=i.dataset.k;CH[k]=/^so|^doRong/.test(k)?parseInt(i.value,10)||0:i.value.trim();luu('ch',CH)}})}
 veCH();
@@ -583,7 +596,7 @@ var VAYTK=doc('vaytk',{});var SORULES=doc('sorules',[]);var DA=doc('refs',{}),NH
 function e(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
 function _chay0(){}
 function chay(){if(!st.sk.length)return;if(!st.ncc.length&&!st.kh.length){$('kq').style.display='none';$('iSK').innerHTML+='<br><span class="warn">Chọn thêm file danh mục NCC/KH để ghép đối tượng.</span>';return}
- st.dong=SK.dungDong(st.sk,st.ncc.concat(st.kh),NHO,Object.assign({},CH,{vayTk:VAYTK,soRules:SORULES}),st.lo?st.lo.tong:0,st.nv);
+ st.dong=SK.dungDong(st.sk,st.ncc.concat(st.kh),NHO,Object.assign({},CH,{vayTk:VAYTK,soRules:SORULES,c12:C12}),st.lo?st.lo.tong:0,st.nv);
  st.dong.forEach(function(d){d.id=d.ref+'|'+d.loai;d.truoc=!!DA[d.id];d.duyet=!d.truoc&&(d.loai==='phi'||(d.loai!=='noibo'&&d.loai!=='luong'&&d.loai!=='lamtay'&&(!!d.dt||!!d.rutQuy)))});
  ve()}
 function trangThai(d){if(d.loai==='noibo')return '<span class="b x">Nội bộ — làm tay</span>';if(d.loai==='lamtay')return '<span class="b x">Làm tay</span>';if(d.loai==='luong')return '<span class="b g">Lương theo lô (mục 4)</span>';if(d.truoc)return '<span class="b y">Đã xuất trước đó</span>';
@@ -595,23 +608,26 @@ function ve(){var h='';st.dong.forEach(function(d,i){
  var goi=(d.goiY||[]).map(function(x){return x.ma+' — '+x.ten}).join('\n');
  var ed=(d.loai==='noibo'||d.loai==='lamtay'||d.loai==='luong'||d.loai==='phi'||d.rutQuy)?'<span class="mut">'+e(d.ghiChu||'')+'</span>':'<input class="t" list="dl" data-i="'+i+'" data-f="dt" value="'+e(dtv)+'" placeholder="gõ tên hoặc mã…" title="'+e(goi)+'">'+(d.vay?'<select data-i="'+i+'" data-f="vayLoai"><option value="goc"'+(d.vayLoai==='goc'?' selected':'')+'>Gốc vay</option><option value="lai"'+(d.vayLoai==='lai'?' selected':'')+'>Lãi vay</option></select>':'')+(goi&&!d.dt?'<div class="mut">Gợi ý: '+e((d.goiY||[]).map(function(x){return x.ten}).slice(0,2).join(' | '))+'</div>':'');
  h+='<tr><td><input type="checkbox" data-i="'+i+'" data-f="duyet" '+(d.duyet?'checked':'')+((d.loai==='noibo'||d.loai==='luong'||d.loai==='lamtay')?' disabled':'')+'></td><td>'+SK.ngayVN(d.ngay)+'</td><td>'+loai+'</td><td class="n">'+(d.soTien+(d.vat||0)).toLocaleString('vi-VN')+'</td><td><b>'+e(d.tenDoiUng||'')+'</b><div class="mut">'+e(d.dienGiai.slice(0,90))+'</div></td><td>'+ed+'</td>'+
- ((d.loai==='noibo'||d.loai==='luong'||d.loai==='lamtay')?'<td></td><td></td>':'<td>'+(d.loai==='phi'?'<span class="mut">'+e(CH.tkPhi)+'</span>':'<input class="t k" data-i="'+i+'" data-f="tkNo" value="'+e(d.tkNo)+'">')+'</td><td>'+(d.loai==='phi'?'<span class="mut">'+e(CH.tkNganHang)+'</span>':'<input class="t k" data-i="'+i+'" data-f="tkCo" value="'+e(d.tkCo)+'">')+'</td>')+'<td>'+trangThai(d)+'</td></tr>'});
+ ((d.loai==='noibo'||d.loai==='luong'||d.loai==='lamtay')?'<td></td><td></td>':'<td>'+(d.chia?d.chia.map(function(l,j){return '<input class="t k" style="margin-bottom:3px" data-i="'+i+'" data-j="'+j+'" data-f="chiaTk" value="'+e(l.tk)+'">'}).join(''):(d.loai==='phi'?'<span class="mut">'+e(CH.tkPhi)+'</span>':'<input class="t k" data-i="'+i+'" data-f="tkNo" value="'+e(d.tkNo)+'">'))+'</td><td>'+(d.chia?d.chia.map(function(l,j){return '<input class="t" style="margin-bottom:3px;width:110px;text-align:right" data-i="'+i+'" data-j="'+j+'" data-f="chiaTien" value="'+l.soTien.toLocaleString('vi-VN')+'">'}).join('')+(chiaLech(d)?'<div class="bad">Lệch '+chiaLech(d).toLocaleString('vi-VN')+'</div>':''):(d.loai==='phi'?'<span class="mut">'+e(CH.tkNganHang)+'</span>':'<input class="t k" data-i="'+i+'" data-f="tkCo" value="'+e(d.tkCo)+'">'))+'</td>')+'<td>'+trangThai(d)+'</td></tr>'});
  $('tb').innerHTML=h;$('kq').style.display='block';gan();tay();dem();capMoi()}
 function gan(){$('tb').querySelectorAll('input,select').forEach(function(x){x.onchange=function(){var d=st.dong[+x.dataset.i],f=x.dataset.f;
+ if(f==='chiaTk'){d.chia[+x.dataset.j].tk=x.value.trim();return}
+ if(f==='chiaTien'){d.chia[+x.dataset.j].soTien=parseInt(x.value.replace(/\D/g,''),10)||0;ve();return}
  if(f==='vayLoai'){d.vayLoai=x.value;var t=x.value==='lai'?(CH.tkLaiVay||'6581'):(CH.tkVay||'34111');if(d.loai==='chi')d.tkNo=t;else d.tkCo=t;ve();return}
  if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo'){d[f]=x.value.trim();if(d.vay&&d.vayLoai==='goc'&&d.hopDong){VAYTK[d.hopDong]=d[f];luu('vaytk',VAYTK)}}
  else if(f==='dt'){var v=x.value.trim(),all=st.ncc.concat(st.kh),m=all.filter(function(o){return (o.ma+' — '+o.ten)===v})[0];
-  if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
+  if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay||d.chia){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
   else if(!v){d.dt=null;d.duyet=false}else{x.style.borderColor='#b91c1c';return}
   ve();return}
  dem()}})}
+function chiaLech(d){return d.chia?d.chia.reduce(function(s,l){return s+l.soTien},0)-d.soTien:0}
 function dem(){var n=st.dong.filter(function(d){return d.duyet}).length;$('sx').textContent=n+' / '+st.dong.length+' giao dịch sẽ được xuất';$('bChi').disabled=$('bThu').disabled=!n}
 function tay(){var l=st.dong.filter(function(d){return d.loai==='noibo'||d.loai==='lamtay'||(d.loai!=='luong'&&!d.duyet&&!d.truoc)});if(!l.length){$('tay').innerHTML='';return}
  $('tay').innerHTML='<b>Cần làm tay trong AMIS ('+l.length+'):</b><ul style="margin:6px 0 0 18px;padding:0">'+l.map(function(d){return '<li>'+SK.ngayVN(d.ngay)+' — '+(d.soTien+(d.vat||0)).toLocaleString('vi-VN')+' — '+e(d.tenDoiUng||d.dienGiai.slice(0,60))+(d.ghiChu?' ('+e(d.ghiChu)+')':'')+'</li>'}).join('')+'</ul>'}
 function tai(aoa,ten,cotNgay){var ws=XLSX.utils.aoa_to_sheet(aoa);for(var r=1;r<aoa.length;r++)cotNgay.forEach(function(c){var a=aoa[r][c].split('/'),ad=XLSX.utils.encode_cell({r:r,c:c});ws[ad]={t:'n',v:Math.round((Date.UTC(+a[2],+a[1]-1,+a[0])-Date.UTC(1899,11,30))/86400000),z:'dd/mm/yyyy'}});
  ws['!cols']=aoa[0].map(function(h,i){return {wch:/Nội dung|Diễn giải|Tên đối tượng/.test(h)?40:16}});var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Sheet1');
  var b=XLSX.write(wb,{bookType:'xlsx',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=ten;document.body.appendChild(a);a.click();a.remove()}
-function xuat(loai){var cp=Object.assign({},CH);var o=SK.xuat(st.dong,CH),aoa=loai==='chi'?o.chi:o.thu;if(aoa.length<2){alert('Không có giao dịch '+(loai==='chi'?'chi':'thu')+' nào được chọn.');return}
+function xuat(loai){var cp=Object.assign({},CH);var lech=st.dong.filter(function(d){return d.duyet&&d.chia&&chiaLech(d)});if(lech.length){alert('Có '+lech.length+' dòng chia chưa khớp tổng tiền. Sửa số tiền các dòng chia rồi tải lại.');return}var o=SK.xuat(st.dong,CH),aoa=loai==='chi'?o.chi:o.thu;if(aoa.length<2){alert('Không có giao dịch '+(loai==='chi'?'chi':'thu')+' nào được chọn.');return}
  var hom=new Date().toISOString().slice(0,10);tai(aoa,(loai==='chi'?'Nhap_chi_tien_gui_':'Nhap_thu_tien_gui_')+hom+'.xlsx',loai==='chi'?[1,2]:[0,1]);
  st.dong.forEach(function(d){if(d.duyet&&(loai==='chi'?(d.loai==='chi'||d.loai==='phi'):d.loai==='thu')){DA[d.id]=1;if(d.dt&&d.tkDoiUng)NHO[d.tkDoiUng]=d.dt}});
  var nChi=o.chi.length>1?new Set(o.chi.slice(1).map(function(r){return r[3]})).size:0,nThu=o.thu.length-1;
@@ -647,11 +663,23 @@ $('bMoi').onclick=function(){var seen={},aoa=[['Loại (theo hướng tiền)','
  var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:18},{wch:44},{wch:18},{wch:34},{wch:18},{wch:16},{wch:60}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Doi tuong moi');
  var b=XLSX.write(wb,{bookType:'xlsx',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b]));a.download='Doi_tuong_chua_co_trong_AMIS.xlsx';document.body.appendChild(a);a.click();a.remove()};
 
+var C12=null;
+function docPdfC12(f){return new Promise(function(ok,ko){if(!window.pdfjsLib){ko(new Error('Chưa tải được bộ đọc PDF. Hãy mở công cụ qua đường link.'));return}
+ pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+ rd(f,function(buf){pdfjsLib.getDocument({data:buf}).promise.then(function(pdf){var res=null,n=pdf.numPages,i=1;
+  (function nx(){if(i>n||res){if(!res)ko(new Error('Không thấy dòng "Chuyển kỳ sau" trong bảng C12-TS.'));else ok(res);return}
+   pdf.getPage(i++).then(function(pg){var vp=pg.getViewport({scale:1});return pg.getTextContent().then(function(tc){var it=tc.items.filter(function(t){return t.str&&t.str.trim()}).map(function(t){var p=pdfjsLib.Util.transform(vp.transform,t.transform);return {s:t.str.trim(),x:p[4],y:p[5]}});
+    var lb=it.filter(function(t){return /Chuyển kỳ sau/i.test(t.s)})[0];if(!lb){nx();return}
+    var nums=function(y){return it.filter(function(t){return Math.abs(t.y-y)<4&&/^[\d,]+$/.test(t.s)&&t.x>lb.x}).sort(function(a,b){return a.x-b.x}).map(function(t){return parseInt(t.s.replace(/,/g,''),10)})};
+    var v=nums(lb.y),lai=it.filter(function(t){return /^Tiền lãi$/i.test(t.s)})[0],vl=lai?nums(lai.y):[];
+    if(v.length>=5)res={bhxh:v[0]+v[1],bhyt:v[2],bhtn:v[3],tnld:v[4],cong:v[5]||0,lai:vl.length?vl[vl.length-1]:0};nx()})}).catch(ko)})()}).catch(ko)})})}
+$('fC12').onchange=function(ev){var f=ev.target.files[0];if(!f)return;docPdfC12(f).then(function(c){C12=c;luu('c12',c);hienC12();if(st.sk.length)chay()}).catch(function(x){$('iC12').innerHTML='<span class="bad">'+x.message+'</span>'})};
+function hienC12(){var c=C12;$('iC12').innerHTML=c?'<span class="ok">BHXH '+c.bhxh.toLocaleString('vi-VN')+' · BHYT+BHTNLĐ '+(c.bhyt+c.tnld).toLocaleString('vi-VN')+' · BHTN '+c.bhtn.toLocaleString('vi-VN')+(c.lai?' · lãi '+c.lai.toLocaleString('vi-VN'):'')+'</span>':''}
 function hienSO(){$('iSO').innerHTML=SORULES.length?'<span class="ok">Đã học '+SORULES.length+' mẫu hạch toán</span>':''}
 $('fSO').onchange=function(ev){var f=ev.target.files[0];if(!f)return;rd(f,function(b){try{var wb=XLSX.read(b,{type:'array'}),s=wb.Sheets[wb.SheetNames[0]],mx=0;Object.keys(s).forEach(function(k){var q=k.match(/^[A-Z]+(\d+)$/);if(q&&+q[1]>mx)mx=+q[1]});s['!ref']='A1:H'+mx;var R=XLSX.utils.sheet_to_json(s,{header:1,raw:false,defval:''});var h=SK.hocSo(R);SORULES=h.rules;luu('sorules',SORULES);var gy=[];if(h.goiY.tkLai){CH.tkLai=h.goiY.tkLai;gy.push('TK lãi tiền gửi '+h.goiY.tkLai)}if(h.goiY.tkPhi){CH.tkPhi=h.goiY.tkPhi;gy.push('TK phí '+h.goiY.tkPhi)}luu('ch',CH);veCH();$('iSO').innerHTML='<span class="ok">'+f.name+' — học '+h.rules.length+' mẫu từ '+h.soDong+' dòng'+(gy.length?'; tự đặt '+gy.join(', '):'')+'</span>';if(st.sk.length)chay()}catch(x){$('iSO').innerHTML='<span class="bad">'+x.message+'</span>'}})};
 function veCty(){$('cty').innerHTML=CTY.map(function(c){return '<option value="'+c.id+'"'+(c.id===PID?' selected':'')+'>'+e(c.name)+'</option>'}).join('')}
 function nap(){CH=Object.assign({},CH0,doc('ch',{}));VAYTK=doc('vaytk',{});SORULES=doc('sorules',[]);DA=doc('refs',{});NHO=doc('nho',{});NHONV=doc('nhonv',{});st.ncc=doc('ncc',[]);st.kh=doc('kh',[]);st.nv=doc('nv',[]);st.sk=[];st.dong=[];st.lo=null;
- veCH();hienDM();hienNV();hienSO();$('iSK').textContent='Chưa chọn';$('iFL').textContent='';$('kq').style.display='none';$('lo').style.display='none';$('fSK').value='';$('fFL').value=''}
+ veCH();hienDM();hienNV();hienSO();C12=doc('c12',null);hienC12();$('iSK').textContent='Chưa chọn';$('iFL').textContent='';$('kq').style.display='none';$('lo').style.display='none';$('fSK').value='';$('fFL').value=''}
 veCty();
 $('cty').onchange=function(){PID=$('cty').value;luuG('cur',PID);nap()};
 $('bThemCty').onclick=function(){var n=prompt('Tên công ty mới:');if(!n||!n.trim())return;var id=String(Date.now());CTY.push({id:id,name:n.trim()});luuG('profiles',CTY);PID=id;luuG('cur',PID);luu('ch',Object.assign({},CH0,{soChiBd:1,soThuBd:1}));veCty();nap()};
