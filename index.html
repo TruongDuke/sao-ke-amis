@@ -37,7 +37,7 @@ details summary{cursor:pointer;font-weight:600}.cf{display:grid;grid-template-co
 <div class="col"><label class="f">Danh mục nhân viên (xuất từ AMIS, .xlsx)<input id="fNV" type="file" accept=".xlsx,.xls"></label><div id="iNV" class="mut" style="margin-top:6px"></div></div></div>
 <div id="lo" style="display:none"><div class="row" style="margin-top:10px"><div class="col"><label class="mut">Ngày chi lương<input id="ngayL" type="date" class="t"></label></div><div class="col" style="flex:2"><label class="mut">Nội dung chứng từ<input id="ndL" class="t"></label></div></div>
 <div class="tw" style="margin-top:8px;max-height:40vh"><table><thead><tr><th>Người nhận (file lô)</th><th>TK nhận</th><th>Ngân hàng</th><th>Số tiền</th><th style="min-width:260px">Nhân viên trong AMIS</th><th>Trạng thái</th></tr></thead><tbody id="tbL"></tbody></table></div>
-<div class="bar"><button id="bLuong">Tải file Chi lương theo lô</button><span id="sL" class="mut"></span></div>
+<div class="bar"><label class="mut"><input type="checkbox" id="cbLo"> Đánh dấu “UNC theo lô” (hiện AMIS của chị báo lỗi, nên để tắt)</label></div><div class="bar"><button id="bLuong">Tải file Chi lương theo lô</button><span id="sL" class="mut"></span></div>
 <div class="mut" style="margin-top:6px">Tạo 1 chứng từ Ủy nhiệm chi “theo lô”, mỗi nhân viên một dòng (TK Nợ 334). Khoản chi tổng tương ứng trong sao kê (mục 3) sẽ tự bị loại khỏi file Chi tiền để khỏi trùng.</div></div></div>
 <datalist id="dl"></datalist><datalist id="dlnv"></datalist>
 </div>
@@ -317,18 +317,22 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     });
     return lo;
   }
-  var H_LUONG = ['Phương thức thanh toán', 'Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Lý do chi', 'Là UNC chuyển tiền theo lô',
+  var H_LUONG_LO = ['Phương thức thanh toán', 'Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Lý do chi', 'Là UNC chuyển tiền theo lô',
     'Nội dung thanh toán', 'Số tài khoản chi', 'Tên ngân hàng chi ', 'Diễn giải (hạch toán)', 'TK Nợ (*)', 'TK Có (*)', 'Số tiền',
     'Tên người hưởng', 'TK hưởng', 'Tên NH thụ hưởng', 'Mã đối tượng (hạch toán)'];
-  function xuatLuong(lo, c) { // c: {ngay(ISO), soCT, noiDung, tkNH, tenNH, tkNo, tkCo}
-    var out = [H_LUONG];
+  var H_LUONG = ['Phương thức thanh toán', 'Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Lý do chi',
+    'Nội dung thanh toán', 'Số tài khoản chi', 'Tên ngân hàng chi ', 'Diễn giải (hạch toán)', 'TK Nợ (*)', 'TK Có (*)', 'Số tiền',
+    'Mã đối tượng (hạch toán)'];
+  // c: {ngay(ISO), soCT, noiDung, tkNH, tenNH, tkNo, tkCo, theoLo}. Mặc định KHÔNG đánh dấu theo lô (AMIS báo lỗi loại chứng từ).
+  function xuatLuong(lo, c) {
+    var out = [c.theoLo ? H_LUONG_LO : H_LUONG];
     lo.dong.forEach(function (d) {
-      out.push(['Ủy nhiệm chi', ngayVN(c.ngay), ngayVN(c.ngay), c.soCT, '', 'Có', c.noiDung, c.tkNH, c.tenNH,
-        c.noiDung + ' - ' + d.ten, c.tkNo, c.tkCo, d.soTien, d.ten, d.tk, d.nh, d.nv ? d.nv.ma : '']);
+      var dg = c.noiDung + ' - ' + d.ten;
+      if (c.theoLo) out.push(['Ủy nhiệm chi', ngayVN(c.ngay), ngayVN(c.ngay), c.soCT, '', 'Có', c.noiDung, c.tkNH, c.tenNH, dg, c.tkNo, c.tkCo, d.soTien, d.ten, d.tk, d.nh, d.nv ? d.nv.ma : '']);
+      else out.push(['Ủy nhiệm chi', ngayVN(c.ngay), ngayVN(c.ngay), c.soCT, '', c.noiDung, c.tkNH, c.tenNH, dg, c.tkNo, c.tkCo, d.soTien, d.nv ? d.nv.ma : '']);
     });
     return out;
   }
-
   var SK = { chungSo: chung, docLo: docLo, docNhanVien: docNhanVien, ghepNhanVien: ghepNhanVien, xuatLuong: xuatLuong, chuanHoaTen: chuanHoaTen, docSaoKeTCB: docSaoKeTCB, docDanhMuc: docDanhMuc, dungDong: dungDong, xuat: xuat, ghepDoiTuong: ghepDoiTuong, lapChiMuc: lapChiMuc, ngayVN: ngayVN };
   if (typeof module !== 'undefined' && module.exports) module.exports = SK; else root.SK = SK;
 })(typeof window !== 'undefined' ? window : this);
@@ -409,7 +413,7 @@ function veLo(){var h='',thieu=0;st.lo.dong.forEach(function(d,i){if(!d.nv)thieu
   luu('nhonv',NHONV);veLo()}})}
 $('bLuong').onclick=function(){if(!st.lo)return;var ngay=$('ngayL').value;if(!ngay){alert('Chọn ngày chi lương.');return}
  var soCT=SK.chungSo(CH.tienToChi,CH.soChiBd,CH.doRongChi);
- var aoa=SK.xuatLuong(st.lo,{ngay:ngay,soCT:soCT,noiDung:$('ndL').value.trim()||'Chi lương',tkNH:st.sk[0]?st.sk[0].taiKhoan:CH.soTK,tenNH:CH.tenNganHang,tkNo:'334',tkCo:CH.tkNganHang});
+ var aoa=SK.xuatLuong(st.lo,{ngay:ngay,soCT:soCT,noiDung:$('ndL').value.trim()||'Chi lương',tkNH:st.sk[0]?st.sk[0].taiKhoan:CH.soTK,tenNH:CH.tenNganHang,tkNo:'334',tkCo:CH.tkNganHang,theoLo:$('cbLo').checked});
  tai(aoa,'Nhap_chi_luong_theo_lo_'+ngay+'.xlsx',[1,2]);CH.soChiBd+=1;luu('ch',CH);veCH();
  $('sL').innerHTML='<span class="ok">Đã tải file ('+soCT+'). Vào AMIS: Chi tiền ▾ → Nhập từ Excel → chọn loại “Ủy nhiệm chi”. Số chứng từ chi tiếp theo đã tự tăng.</span>'};
 $('bChi').onclick=function(){xuat('chi')};$('bThu').onclick=function(){xuat('thu')};
