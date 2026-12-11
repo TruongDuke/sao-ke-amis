@@ -223,7 +223,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
   // ---- sinh dữ liệu file nhập khẩu ----
   var H_CHI = ['Phương thức thanh toán', 'Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Lý do chi', 'Nội dung thanh toán',
-    'Số tài khoản chi', 'Tên ngân hàng chi ', 'Mã đối tượng ', 'Tên đối tượng', 'Loại tiền',
+    'Số tài khoản chi', 'Tên ngân hàng chi ', 'Mã đối tượng ', 'Loại tiền',
     'Diễn giải (hạch toán)', 'TK Nợ (*)', 'TK Có (*)', 'Số tiền', 'Mã đối tượng (hạch toán)'];
   var H_THU = ['Ngày hạch toán (*)', 'Ngày chứng từ (*)', 'Số chứng từ (*)', 'Mã đối tượng ', 'Tên đối tượng', 'Nộp vào TK', 'Mở tại ngân hàng',
     'Lý do thu', 'Diễn giải lý do thu', 'Loại tiền', 'Diễn giải (hạch toán)', 'TK Nợ (*)', 'TK Có (*)', 'Số tiền', 'Mã đối tượng (hạch toán)'];
@@ -239,7 +239,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       if (d.loai === 'chi' || d.loai === 'phi') {
         var sc = chung(ch.tienToChi, soChi++, ch.doRongChi), nd = d.dienGiai, nh = d.nhDoiUng.replace(/\s*\(.*$/, '');
         var dongCT = function (tkNo, st, dg) {
-          chi.push(['Ủy nhiệm chi', ngayVN(d.ngay), ngayVN(d.ngay), sc, d.lyDo || '', nd, d.tkNH, ch.tenNganHang, ma, ten,
+          chi.push(['Ủy nhiệm chi', ngayVN(d.ngay), ngayVN(d.ngay), sc, d.lyDo || '', nd, d.tkNH, ch.tenNganHang, ma,
             '', dg, tkNo, d.tkCo || ch.tkNganHang, st, ma]);
         };
         if (d.loai === 'phi') {
