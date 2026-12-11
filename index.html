@@ -356,6 +356,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           if (/\bno vay/i.test(bo_dau(g.dienGiai))) { // vay: TK gốc vay (sửa thành TK lãi vay nếu là khoản lãi)
             if (huong === 'chi') d.tkNo = ch.tkVay || '34111'; else d.tkCo = ch.tkVay || '34111';
             if (!d.dt && ch.dtVay) { var qv = (nv || []).concat(dm).filter(function (x) { return x.ma === ch.dtVay || kdTen(x.ten) === kdTen(ch.dtVay); })[0]; d.dt = qv || { loai: 'NCC', ma: ch.dtVay, ten: ch.dtVay }; d.trangThai = 'khop'; }
+            d.vay = true;
             d.ghiChu = 'Khoản vay: kiểm tra TK gốc/lãi (lãi vay → 6581)';
           }
           d.lyDo = (huong === 'thu' && m.dt && m.dt.loai === 'KH') ? 'Thu tiền khách hàng (không theo hóa đơn)' : '';
@@ -542,7 +543,7 @@ function ve(){var h='';st.dong.forEach(function(d,i){
 function gan(){$('tb').querySelectorAll('input').forEach(function(x){x.onchange=function(){var d=st.dong[+x.dataset.i],f=x.dataset.f;
  if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo')d[f]=x.value.trim();
  else if(f==='dt'){var v=x.value.trim(),all=st.ncc.concat(st.kh),m=all.filter(function(o){return (o.ma+' — '+o.ten)===v})[0];
-  if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
+  if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
   else if(!v){d.dt=null;d.duyet=false}else{x.style.borderColor='#b91c1c';return}
   ve();return}
  dem()}})}
