@@ -31,6 +31,7 @@ details summary{cursor:pointer;font-weight:600}.cf{display:grid;grid-template-co
 <div class="mut">Ô đối tượng gõ tên hoặc mã để chọn. Dòng bỏ tích sẽ không xuất. Lần sau số tài khoản người nhận đó sẽ tự khớp.</div>
 <div class="tw" style="margin-top:8px"><table><thead><tr><th></th><th>Ngày</th><th>Loại</th><th>Số tiền</th><th>Người nhận / chuyển (theo sao kê)</th><th style="min-width:280px">Đối tượng trong AMIS</th><th>TK Nợ</th><th>TK Có</th><th>Trạng thái</th></tr></thead><tbody id="tb"></tbody></table></div>
 <div class="bar"><button id="bChi">Tải file Chi tiền</button><button id="bThu">Tải file Thu tiền</button><span id="sx" class="mut"></span></div>
+<div class="bar" id="moi" style="display:none"><button class="s" id="bTich">Tích cả các dòng chưa có đối tượng (xuất với đối tượng để trống)</button><button class="s" id="bMoi">Tải danh sách đối tượng chưa có trong AMIS</button></div>
 <div id="tay" style="margin-top:12px"></div></div>
 <div class="card"><h2>4. Chi lương theo lô (nếu công ty chi lương bằng file lô)</h2>
 <div class="row"><div class="col"><label class="f">File chi lương theo lô của ngân hàng (.xlsx)<input id="fFL" type="file" accept=".xlsx,.xls"></label><div id="iFL" class="mut" style="margin-top:6px"></div></div>
@@ -375,7 +376,7 @@ function ve(){var h='';st.dong.forEach(function(d,i){
  var ed=(d.loai==='noibo'||d.loai==='luong'||d.loai==='phi'||d.rutQuy)?'<span class="mut">'+e(d.ghiChu||'')+'</span>':'<input class="t" list="dl" data-i="'+i+'" data-f="dt" value="'+e(dtv)+'" placeholder="gõ tên hoặc mã…" title="'+e(goi)+'">'+(goi&&!d.dt?'<div class="mut">Gợi ý: '+e((d.goiY||[]).map(function(x){return x.ten}).slice(0,2).join(' | '))+'</div>':'');
  h+='<tr><td><input type="checkbox" data-i="'+i+'" data-f="duyet" '+(d.duyet?'checked':'')+((d.loai==='noibo'||d.loai==='luong')?' disabled':'')+'></td><td>'+SK.ngayVN(d.ngay)+'</td><td>'+loai+'</td><td class="n">'+(d.soTien+(d.vat||0)).toLocaleString('vi-VN')+'</td><td><b>'+e(d.tenDoiUng||'')+'</b><div class="mut">'+e(d.dienGiai.slice(0,90))+'</div></td><td>'+ed+'</td>'+
  ((d.loai==='noibo'||d.loai==='luong')?'<td></td><td></td>':'<td>'+(d.loai==='phi'?'<span class="mut">'+e(CH.tkPhi)+'</span>':'<input class="t k" data-i="'+i+'" data-f="tkNo" value="'+e(d.tkNo)+'">')+'</td><td>'+(d.loai==='phi'?'<span class="mut">'+e(CH.tkNganHang)+'</span>':'<input class="t k" data-i="'+i+'" data-f="tkCo" value="'+e(d.tkCo)+'">')+'</td>')+'<td>'+trangThai(d)+'</td></tr>'});
- $('tb').innerHTML=h;$('kq').style.display='block';gan();tay();dem()}
+ $('tb').innerHTML=h;$('kq').style.display='block';gan();tay();dem();capMoi()}
 function gan(){$('tb').querySelectorAll('input').forEach(function(x){x.onchange=function(){var d=st.dong[+x.dataset.i],f=x.dataset.f;
  if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo')d[f]=x.value.trim();
  else if(f==='dt'){var v=x.value.trim(),all=st.ncc.concat(st.kh),m=all.filter(function(o){return (o.ma+' — '+o.ten)===v})[0];
@@ -416,6 +417,14 @@ $('bLuong').onclick=function(){if(!st.lo)return;var ngay=$('ngayL').value;if(!ng
  var aoa=SK.xuatLuong(st.lo,{ngay:ngay,soCT:soCT,noiDung:$('ndL').value.trim()||'Chi lương',tkNH:st.sk[0]?st.sk[0].taiKhoan:CH.soTK,tenNH:CH.tenNganHang,tkNo:'334',tkCo:CH.tkNganHang,theoLo:$('cbLo').checked});
  tai(aoa,'Nhap_chi_luong_theo_lo_'+ngay+'.xlsx',[1,2]);CH.soChiBd+=1;luu('ch',CH);veCH();
  $('sL').innerHTML='<span class="ok">Đã tải file ('+soCT+'). Vào AMIS: Chi tiền ▾ → Nhập từ Excel → chọn loại “Ủy nhiệm chi”. Số chứng từ chi tiếp theo đã tự tăng.</span>'};
+
+function chuaCo(){return st.dong.filter(function(d){return (d.loai==='chi'||d.loai==='thu')&&!d.dt&&!d.rutQuy&&!d.truoc})}
+function capMoi(){$('moi').style.display=chuaCo().length?'flex':'none'}
+$('bTich').onclick=function(){chuaCo().forEach(function(d){d.duyet=true});ve()};
+$('bMoi').onclick=function(){var seen={},aoa=[['Loại (theo hướng tiền)','Tên (theo sao kê)','Số tài khoản','Ngân hàng','Mã số thuế (chị điền)','Số tiền gần nhất','Nội dung gần nhất']];
+ chuaCo().forEach(function(d){var k=d.tkDoiUng||d.tenDoiUng;if(seen[k])return;seen[k]=1;aoa.push([d.loai==='chi'?'Nhà cung cấp':'Khách hàng',d.tenDoiUng,d.tkDoiUng,d.nhDoiUng,'',d.soTien,d.dienGiai])});
+ var ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:18},{wch:44},{wch:18},{wch:34},{wch:18},{wch:16},{wch:60}];var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Doi tuong moi');
+ var b=XLSX.write(wb,{bookType:'xlsx',type:'array'}),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b]));a.download='Doi_tuong_chua_co_trong_AMIS.xlsx';document.body.appendChild(a);a.click();a.remove()};
 $('bChi').onclick=function(){xuat('chi')};$('bThu').onclick=function(){xuat('thu')};
 })();
 </script></body></html>
