@@ -17,7 +17,7 @@ details summary{cursor:pointer;font-weight:600}.cf{display:grid;grid-template-co
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
 </style></head><body><div class="w">
 <h1>Sao kê ngân hàng → AMIS</h1>
-<div class="bar" style="margin:0 0 10px"><b>Công ty:</b> <select id="cty" class="t" style="width:auto;min-width:220px"></select><button class="s" id="bThemCty">+ Thêm công ty</button><button class="s" id="bDoiTen">Đổi tên</button><span class="mut">Mỗi công ty có danh mục, số chứng từ và tài khoản riêng.</span></div>
+<div class="bar" style="margin:0 0 10px"><b>Công ty:</b> <select id="cty" class="t" style="width:auto;min-width:220px"></select><button class="s" id="bThemCty">+ Thêm công ty</button><button class="s" id="bDoiTen">Đổi tên</button><button class="s" id="bLuuCD">Lưu cài đặt</button><button class="s" id="bNapCD">Nạp cài đặt</button><input id="fNapCD" type="file" accept=".json" style="display:none"><span class="mut">Mỗi công ty có danh mục, số chứng từ và tài khoản riêng.</span></div>
 <p class="sub">Đọc sao kê Techcombank, tự điền đối tượng và tài khoản hạch toán, xuất file nhập khẩu Chi tiền / Thu tiền gửi cho AMIS Kế toán. Dữ liệu chỉ xử lý trong trình duyệt của bạn, không gửi đi đâu.</p>
 
 <div class="card"><h2>1. Chọn file</h2><div class="row">
@@ -675,6 +675,13 @@ function docPdfC12(f){return new Promise(function(ok,ko){if(!window.pdfjsLib){ko
     if(v.length>=5)res={bhxh:v[0]+v[1],bhyt:v[2],bhtn:v[3],tnld:v[4],cong:v[5]||0,lai:vl.length?vl[vl.length-1]:0};nx()})}).catch(ko)})()}).catch(ko)})})}
 $('fC12').onchange=function(ev){var f=ev.target.files[0];if(!f)return;docPdfC12(f).then(function(c){C12=c;luu('c12',c);hienC12();if(st.sk.length)chay()}).catch(function(x){$('iC12').innerHTML='<span class="bad">'+x.message+'</span>'})};
 function hienC12(){var c=C12;$('iC12').innerHTML=c?'<span class="ok">BHXH '+c.bhxh.toLocaleString('vi-VN')+' · BHYT+BHTNLĐ '+(c.bhyt+c.tnld).toLocaleString('vi-VN')+' · BHTN '+c.bhtn.toLocaleString('vi-VN')+(c.lai?' · lãi '+c.lai.toLocaleString('vi-VN'):'')+'</span>':''}
+$('bLuuCD').onclick=function(){var o={app:'sao-ke-amis',ngay:new Date().toISOString(),du:{}};for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k.indexOf('sk_')===0)o.du[k]=LS.getItem(k)}
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));a.download='sao-ke-amis-cai-dat-'+o.ngay.slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()};
+$('bNapCD').onclick=function(){$('fNapCD').value='';$('fNapCD').click()};
+$('fNapCD').onchange=function(ev){var f=ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(o.app!=='sao-ke-amis'||!o.du)throw new Error('x');var n=Object.keys(o.du).length;
+ if(!confirm('Nạp cài đặt từ file này ('+n+' mục)? Cài đặt hiện có trên máy này sẽ bị thay bằng nội dung trong file.'))return;
+ var xoa=[];for(var i=0;i<LS.length;i++){var k=LS.key(i);if(k.indexOf('sk_')===0)xoa.push(k)}xoa.forEach(function(k){LS.removeItem(k)});
+ Object.keys(o.du).forEach(function(k){if(k.indexOf('sk_')===0)LS.setItem(k,o.du[k])});location.reload()}catch(x){alert('File này không phải file cài đặt của công cụ.')}};r.readAsText(f)};
 function hienSO(){$('iSO').innerHTML=SORULES.length?'<span class="ok">Đã học '+SORULES.length+' mẫu hạch toán</span>':''}
 $('fSO').onchange=function(ev){var f=ev.target.files[0];if(!f)return;rd(f,function(b){try{var wb=XLSX.read(b,{type:'array'}),s=wb.Sheets[wb.SheetNames[0]],mx=0;Object.keys(s).forEach(function(k){var q=k.match(/^[A-Z]+(\d+)$/);if(q&&+q[1]>mx)mx=+q[1]});s['!ref']='A1:H'+mx;var R=XLSX.utils.sheet_to_json(s,{header:1,raw:false,defval:''});var h=SK.hocSo(R);SORULES=h.rules;luu('sorules',SORULES);var gy=[];if(h.goiY.tkLai){CH.tkLai=h.goiY.tkLai;gy.push('TK lãi tiền gửi '+h.goiY.tkLai)}if(h.goiY.tkPhi){CH.tkPhi=h.goiY.tkPhi;gy.push('TK phí '+h.goiY.tkPhi)}luu('ch',CH);veCH();$('iSO').innerHTML='<span class="ok">'+f.name+' — học '+h.rules.length+' mẫu từ '+h.soDong+' dòng'+(gy.length?'; tự đặt '+gy.join(', '):'')+'</span>';if(st.sk.length)chay()}catch(x){$('iSO').innerHTML='<span class="bad">'+x.message+'</span>'}})};
 function veCty(){$('cty').innerHTML=CTY.map(function(c){return '<option value="'+c.id+'"'+(c.id===PID?' selected':'')+'>'+e(c.name)+'</option>'}).join('')}
