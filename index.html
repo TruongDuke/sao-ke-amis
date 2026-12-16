@@ -373,6 +373,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             d.vay = true;
             d.ghiChu = 'Khoản vay: chọn Gốc hoặc Lãi';
           }
+          if (huong === 'chi' && !laNoVay && !laLaiVay && /\bluong\b/i.test(dgk) && !/\b(bhxh|bao hiem)\b/i.test(dgk)) { // trả lương lẻ: Nợ 334
+            d.tkNo = ch.tkLuong || '334'; d.luongDong = true; d.ghiChu = 'Trả lương: TK ' + d.tkNo;
+          }
           if (huong === 'chi' && ch.c12 && laBhxh(g)) {
             var cl = chiaC12(ch.c12, ch), tong = cl.reduce(function (s, x) { return s + x.soTien; }, 0);
             if (cl.length && Math.abs(tong - st) < 1) { d.chia = cl; d.ghiChu = 'Chia theo bảng C12-TS'; }
@@ -561,9 +564,9 @@ function luuG(k,v){try{LS.setItem('sk_'+k,JSON.stringify(v))}catch(e){}}function
 var CTY=docG('profiles',[]);
 if(!CTY.length){CTY=[{id:'1',name:'Công ty 1'}];['ncc','kh','nv','ch','refs','nho','nhonv'].forEach(function(k){var v=LS.getItem('sk_'+k);if(v!=null&&LS.getItem('sk_1_'+k)==null)LS.setItem('sk_1_'+k,v)});luuG('profiles',CTY);luuG('cur','1')}
 PID=docG('cur',CTY[0].id);if(!CTY.some(function(c){return c.id===PID}))PID=CTY[0].id;
-var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkLaiVay:'6581',tkBhxh:'3353',tkBhyt:'3354',tkBhtn:'3355',tkBhLai:'65822',tkLai:'515',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
+var CH0={tkNganHang:'1121',tkPhaiTra:'331',tkPhaiThu:'131',tkQuy:'1111',tkVay:'34111',tkLaiVay:'6581',tkBhxh:'3353',tkBhyt:'3354',tkBhtn:'3355',tkBhLai:'65822',tkLuong:'334',tkLai:'515',dtVay:'',tkPhi:'6422',tenNganHang:'Techcombank',soTK:'',tienToChi:'UNC',soChiBd:2220,doRongChi:5,tienToThu:'NTTK',soThuBd:1334,dtQuy:'',doRongThu:5};
 var CH=Object.assign({},CH0,doc('ch',{}));var NHAN0;
-var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay',tkLaiVay:'TK lãi vay',tkBhxh:'TK BHXH (theo C12)',tkBhyt:'TK BHYT, gồm BHTNLĐ (theo C12)',tkBhtn:'TK BHTN (theo C12)',tkBhLai:'TK lãi chậm nộp BHXH',tkLai:'TK lãi tiền gửi (Có khi thu lãi)',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
+var NHAN={tkNganHang:'TK tiền gửi (Có khi chi)',tkPhaiTra:'TK phải trả NCC',tkPhaiThu:'TK phải thu KH',tkQuy:'TK tiền mặt (rút quỹ)',tkVay:'TK gốc vay',tkLaiVay:'TK lãi vay',tkBhxh:'TK BHXH (theo C12)',tkBhyt:'TK BHYT, gồm BHTNLĐ (theo C12)',tkBhtn:'TK BHTN (theo C12)',tkBhLai:'TK lãi chậm nộp BHXH',tkLuong:'TK trả lương lẻ (dòng "tt luong")',tkLai:'TK lãi tiền gửi (Có khi thu lãi)',dtVay:'Đối tượng cho khoản vay (mã, vd QUY HTX)',dtQuy:'Đối tượng khi rút/nộp tiền mặt (mã hoặc tên nhân viên)',tkPhi:'TK phí ngân hàng (gồm cả VAT phí)',tenNganHang:'Tên ngân hàng',soTK:'Số tài khoản ngân hàng (tự lấy từ sao kê)',tienToChi:'Tiền tố số chứng từ CHI',soChiBd:'Số CHI tiếp theo (xem số cuối trong AMIS + 1)',doRongChi:'Độ dài số CHI',tienToThu:'Tiền tố số chứng từ THU',soThuBd:'Số THU tiếp theo',doRongThu:'Độ dài số THU'};
 function veCH(){var h='';Object.keys(NHAN).forEach(function(k){h+='<label>'+NHAN[k]+'<input class="t" data-k="'+k+'" value="'+String(CH[k]).replace(/"/g,'&quot;')+'"></label>'});$('cf').innerHTML=h;
  $('cf').querySelectorAll('input').forEach(function(i){i.onchange=function(){var k=i.dataset.k;CH[k]=/^so|^doRong/.test(k)?parseInt(i.value,10)||0:i.value.trim();luu('ch',CH)}})}
 veCH();
@@ -616,7 +619,7 @@ function gan(){$('tb').querySelectorAll('input,select').forEach(function(x){x.on
  if(f==='vayLoai'){d.vayLoai=x.value;var t=x.value==='lai'?(CH.tkLaiVay||'6581'):(CH.tkVay||'34111');if(d.loai==='chi')d.tkNo=t;else d.tkCo=t;ve();return}
  if(f==='duyet')d.duyet=x.checked;else if(f==='tkNo'||f==='tkCo'){d[f]=x.value.trim();if(d.vay&&d.vayLoai==='goc'&&d.hopDong){VAYTK[d.hopDong]=d[f];luu('vaytk',VAYTK)}}
  else if(f==='dt'){var v=x.value.trim(),all=st.ncc.concat(st.kh),m=all.filter(function(o){return (o.ma+' — '+o.ten)===v})[0];
-  if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay||d.chia){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
+  if(m){d.dt=m;d.trangThai='khop';d.nguon='Đã chọn';var kh=m.loai==='KH';if(d.vay||d.chia||d.luongDong){}else if(d.loai==='chi'){d.tkNo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}else{d.tkCo=kh?CH.tkPhaiThu:CH.tkPhaiTra;}d.duyet=true;d.chon=true}
   else if(!v){d.dt=null;d.duyet=false}else{x.style.borderColor='#b91c1c';return}
   ve();return}
  dem()}})}
